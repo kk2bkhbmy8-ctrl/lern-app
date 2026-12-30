@@ -99,7 +99,7 @@ Wenn etwas fehlt oder unleserlich ist, frag kurz nach, statt zu raten. Gib am En
 
 Regeln:
 - Alle "id" nur aus a-z, 0-9 und "-", innerhalb einer Liste eindeutig. "correct" zählt ab 0.
-- subject: englisch, ek (Entwicklung & Konstruktion), hp (Herstellen von Produkten), bm (Betriebliches Management), robotik, mathe, deutsch, bpw, politik, dv. Neues Fach: eigenes Kürzel und "subjectName".
+- subject: englisch, ek (Entwicklung & Konstruktion), hp (Herstellen von Produkten), bm (Betriebliches Management), robotik, cnc (CNC/Fertigungstechnik), cad (Rechnergestütztes Konstruieren), mathe, deutsch (Deutsch/Kommunikation), bpw, politik, dv. Neues Fach: eigenes Kürzel und "subjectName".
 - In Texten sind nur **fett** und \`code\` erlaubt, Zeilenumbruch als \\n, kein HTML.
 - 10-15 mc, 15-20 cards, 5-8 tasks mit vollständigem Lösungsweg, plan für 7 Tage (1-5 Stoff, 6 Probeklausur mit section "exam", 7 nur Schwächen mit section "weak").
 - Nicht benötigte Listen weglassen.

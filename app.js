@@ -85,7 +85,7 @@ function vSubjects() {
   subjects().forEach(s => (groups[s.area] = groups[s.area] || []).push(s));
   return head('Fächer') + Object.entries(groups).map(([a, l]) => `<section><h2 class="area">${esc(a)}</h2><div class="grid">${l.map(s => {
     const m = modulesOf(s.id), v = score(m);
-    return `<a class="card" href="#/fach/${s.id}"><h3>${esc(s.name)}</h3><p>${esc(s.info || '')}</p>${m.length ? `${bar(v, s.name)}<small>${v} % · ${m.length} ${m.length === 1 ? 'Modul' : 'Module'}</small>` : '<small>Noch kein Modul</small>'}</a>`;
+    return `<a class="card" href="#/fach/${s.id}"><h3>${esc(label(s))}</h3><p>${esc(s.info || '')}</p>${m.length ? `${bar(v, s.name)}<small>${v} % · ${m.length} ${m.length === 1 ? 'Modul' : 'Module'}</small>` : '<small>Noch kein Modul</small>'}</a>`;
   }).join('')}</div></section>`).join('') +
     `<section class="panel"><h2>Neues Fach</h2><form data-form="subject" class="row"><input name="n" aria-label="Name des Fachs" placeholder="z. B. Steuerungstechnik" maxlength="60" required><button class="btn">Anlegen</button></form></section>`;
 }
@@ -277,7 +277,7 @@ function doImport(raw) {
   const old = Store.get('mod:' + m.id);
   if (!subjects().some(s => s.id === m.subject)) Store.set('subj:' + m.subject, { name: m.subjectName || m.subject });
   if (!Store.set('mod:' + m.id, m)) return;
-  if (m.examDate) { const e = Store.get('exam:' + m.id) || exams().find(x => x.subject === m.subject && x.date >= today()); if (!e) Store.set('exam:' + m.id, { subject: m.subject, title: 'Klausur ' + subject(m.subject).name, date: m.examDate }); }
+  if (m.examDate) { const e = Store.get('exam:' + m.id) || exams().find(x => x.subject === m.subject && x.date === m.examDate); if (!e) Store.set('exam:' + m.id, { subject: m.subject, title: 'Klausur ' + subject(m.subject).name, date: m.examDate }); }
   const n = ['topics', 'summary', 'mc', 'cards', 'tasks', 'cloze', 'reading', 'emails'].filter(s => m[s] && m[s].length).map(s => `${m[s].length} × ${NAMES[s]}`).join(', ');
   render();
   $('#imp').innerHTML = `<div class="fb ok"><b>${esc(m.title)}</b> ist ${old ? 'aktualisiert' : 'importiert'}: ${n}. <a href="#/modul/${m.id}">Jetzt öffnen</a></div>`;
@@ -312,7 +312,7 @@ function vMore() {
     : `<form data-form="login" class="col"><label>E-Mail<input name="e" type="email" autocomplete="username" required></label><label>Passwort<input name="p" type="password" autocomplete="current-password" required></label><button class="btn main">Anmelden</button><p id="loginmsg" role="alert"></p></form>`}
   ${se || Sync.checkUrl(((window.LERN_CONFIG || {}).url || '').trim()) ? '' : `<details><summary>Supabase-Verbindung ${c ? 'ändern' : 'eintragen'}</summary><form data-form="cfg" class="col"><label>Projekt-URL<input name="u" value="${esc(c ? c.url : '')}" placeholder="https://….supabase.co" required></label><label>Publishable Key<input name="k" value="${esc(c ? c.key : '')}" placeholder="sb_publishable_…" required autocomplete="off"></label><button class="btn">Speichern</button></form></details>`}</section>
   <section class="panel"><h2>Klausuren</h2><ul class="list">${exams().map(e => `<li><form data-form="examdate" data-id="${esc(e.id)}" class="row"><span>${esc(e.title)}</span><input type="date" name="d" value="${esc(e.date)}" aria-label="Datum ${esc(e.title)}" data-in="examdate"></form>${btn('delexam', '×', 'ghost small', { id: e.id }).replace('<button', '<button aria-label="Klausur löschen"')}</li>`).join('') || '<li class="muted">Noch keine eingetragen.</li>'}</ul>
-  <form data-form="exam" class="row"><select name="s" aria-label="Fach">${subjects().map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input type="date" name="d" aria-label="Datum" required><button class="btn">Eintragen</button></form></section>
+  <form data-form="exam" class="row"><select name="s" aria-label="Fach">${subjects().map(x => `<option value="${x.id}">${esc(label(x))}</option>`).join('')}</select><input name="o" aria-label="Thema oder Lehrer, freiwillig" placeholder="Thema oder Lehrer (freiwillig)" maxlength="60" autocomplete="off"><input type="date" name="d" aria-label="Datum" required><button class="btn">Eintragen</button></form><p class="muted">Fehlt ein Fach? Unter <a href="#/faecher">Fächer</a> ganz unten kannst du es anlegen.</p></section>
   <section class="panel"><h2>Meine Lernzeiten</h2><form data-form="week"><div class="wk">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label>${wd[i]}<input type="number" name="w${i}" min="0" max="240" step="5" value="${s.week[i]}"></label>`).join('')}</div><p class="muted">Minuten pro Tag in der Projektphase. 0 bedeutet lernfrei.</p>
   <div class="row"><label>Abends ab <input type="time" name="t" value="${esc(s.time)}"></label><label>Abschlussprüfung ab <input type="date" name="f" value="${esc(s.final)}" required></label></div><button class="btn">Speichern</button></form></section>
   <section class="panel"><h2>Sicherung</h2><p>Lade ab und zu eine Kopie herunter. Zurückspielen geht über „Import“.</p><p class="muted">Letzte Sicherung auf diesem Gerät: ${Local.get('backup') ? fmtDate(Local.get('backup')) : 'noch keine'}</p>${btn('backup', 'Sicherung herunterladen')}</section>`;
@@ -451,7 +451,7 @@ const FORM = {
     if (/^sb_secret_/.test(key)) return toast('Das ist der geheime Schlüssel. Bitte den Publishable Key nehmen.');
     Local.set('cfg', { url, key }); Sync.now(); render(); toast('Gespeichert');
   },
-  exam(f) { Store.set('exam:' + uid(), { subject: f.s.value, title: 'Klausur ' + subject(f.s.value).name, date: f.d.value }); render(); },
+  exam(f) { Store.set('exam:' + uid(), { subject: f.s.value, title: 'Klausur ' + subject(f.s.value).name + (f.o.value.trim() ? ': ' + f.o.value.trim() : ''), date: f.d.value }); f.reset(); render(); toast('Klausur eingetragen'); },
   week(f) { Store.set('set:week', [0, 1, 2, 3, 4, 5, 6].map(i => Math.max(0, Math.min(240, +f['w' + i].value || 0)))); if (f.t.value) Store.set('set:time', f.t.value); Store.set('set:final', f.f.value); toast('Gespeichert'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act](b.dataset); });

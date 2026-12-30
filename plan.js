@@ -11,20 +11,23 @@ const monday = s => addDays(s, -((day(s).getDay() + 6) % 7));
 
 const DEFAULT_SUBJECTS = [
   { id: 'englisch', name: 'Englisch', area: 'Dauer-Fokus' },
-  { id: 'ek', name: 'Entwicklung & Konstruktion', area: 'Prüfungsbereiche', info: 'Technische Mechanik, Festigkeit, Maschinenelemente, CAD, Zeichnungen' },
-  { id: 'hp', name: 'Herstellen von Produkten', area: 'Prüfungsbereiche', info: 'Fertigungstechnik, CNC, Schweißen, Werkstoffe, Produktionsplanung' },
-  { id: 'bm', name: 'Betriebliches Management', area: 'Prüfungsbereiche', info: 'Kostenrechnung, Investition, Personal, QM/ISO, Prozesse' },
+  { id: 'ek', code: 'EKPB', name: 'Entwicklung & Konstruktion', area: 'Prüfungsbereiche', info: 'Technische Mechanik, Festigkeit, Maschinenelemente, CAD, Zeichnungen' },
+  { id: 'hp', code: 'HPBM', name: 'Herstellen von Produkten', area: 'Prüfungsbereiche', info: 'Fertigungstechnik, CNC, Schweißen, Werkstoffe, Produktionsplanung' },
+  { id: 'bm', code: 'BEMA', name: 'Betriebliches Management', area: 'Prüfungsbereiche', info: 'Kostenrechnung, Investition, Personal, QM/ISO, Prozesse' },
   { id: 'robotik', name: 'Robotik', area: 'Weitere Fächer' },
-  { id: 'mathe', name: 'Mathematik', area: 'Weitere Fächer' },
-  { id: 'deutsch', name: 'Deutsch', area: 'Weitere Fächer' },
-  { id: 'bpw', name: 'Betriebs- und Personalwirtschaft', area: 'Weitere Fächer' },
+  { id: 'cnc', name: 'CNC-Technik / Fertigungstechnik', area: 'Weitere Fächer' },
+  { id: 'cad', name: 'Rechnergestütztes Konstruieren', area: 'Weitere Fächer', info: 'CAD' },
+  { id: 'mathe', code: 'FHR', name: 'Mathematik', area: 'Weitere Fächer' },
+  { id: 'deutsch', name: 'Deutsch / Kommunikation', area: 'Weitere Fächer' },
+  { id: 'bpw', code: 'BPWI', name: 'Betriebs- und Personalwirtschaft', area: 'Weitere Fächer' },
   { id: 'politik', name: 'Politik', area: 'Weitere Fächer' },
-  { id: 'dv', name: 'Datenverarbeitung', area: 'Weitere Fächer' }
+  { id: 'dv', code: 'DV', name: 'Datenverarbeitung', area: 'Weitere Fächer' }
 ];
 const subjects = () => {
   const own = Store.list('subj:').map(([id, s]) => ({ id, name: s.name, area: 'Weitere Fächer' }));
   return [...DEFAULT_SUBJECTS, ...own.filter(o => !DEFAULT_SUBJECTS.some(d => d.id === o.id))];
 };
+const label = s => s.code ? `${s.name} (${s.code})` : s.name;
 const subject = id => subjects().find(s => s.id === id) || { id, name: id, area: 'Weitere Fächer' };
 const modules = () => {
   const own = Store.list('mod:').map(([, m]) => m);
