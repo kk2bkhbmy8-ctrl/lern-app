@@ -55,10 +55,19 @@ const nextExam = from => exams().find(e => e.date >= from);
 
 const link = (scope, sec, ids) => `#/s/${scope}/${sec}${ids && ids.length ? '/' + ids.join(',') : ''}`;
 
+// Welches Modul gehört zur Klausur? Gewähltes zuerst, sonst nur bei eindeutiger Zuordnung
+function examMod(e) {
+  const all = modulesOf(e.subject), l = all.filter(m => m.plan && m.plan.length);
+  const taken = m => exams().some(x => x.id !== e.id && x.subject === e.subject && (x.mod === m.id || x.id === m.id || x.date === m.examDate));
+  return all.find(m => m.id === e.mod) || l.find(m => m.id === e.id) || l.find(m => m.examDate === e.date) || (l.length === 1 && !taken(l[0]) ? l[0] : null);
+}
+const examScope = e => { const m = examMod(e); return m ? 'm:' + m.id : 'f:' + e.subject; };
+const examName = e => e.title.replace(/^Klausur /, '');
+const sprintExams = date => exams().filter(e => e.date >= date && diff(date, e.date) <= 7);
+
 function sprintDay(e, n) {
-  const mod = modulesOf(e.subject).filter(m => m.plan && m.plan.length).sort((a, b) => (b.examDate === e.date) - (a.examDate === e.date))[0];
-  const sid = e.subject, name = subject(sid).name;
-  const p = mod && mod.plan.find(x => x.day === n);
+  const mod = examMod(e), name = examName(e);
+  const p = mod && (mod.plan || []).find(x => x.day === n);
   const items = p ? p.items : [
     null,
     [['Themenliste durchgehen, Lücken markieren', 'topics', 20], ['Spickzettel lesen', 'summary', 25]],
@@ -69,7 +78,7 @@ function sprintDay(e, n) {
     [['Probeklausur oder Altklausur unter Zeitdruck', 'tasks', 80]],
     [['Nur Schwächen wiederholen', 'weak', 30], ['Spickzettel ein letztes Mal lesen', 'summary', 15]]
   ][n].map(([text, section, minutes]) => ({ text, section, minutes }));
-  const scope = p ? 'm:' + mod.id : 'f:' + sid;
+  const scope = examScope(e);
   return {
     title: `${name}, Tag ${n}` + (p ? ': ' + p.title : ''),
     tasks: items.map((x, i) => ({ key: `done:x:${e.id}:${n}:${i}`, title: x.text, min: x.minutes, sub: name, href: x.section ? link(scope, x.section, x.ids) : null }))
@@ -115,10 +124,18 @@ function planFor(date) {
     const e = nextExam(date);
     if (!e) { title = 'Klausur-Sprint'; note = 'Es ist keine Klausur eingetragen. Trage unter „Mehr“ eine ein.'; tasks = english(); }
     else {
-      const left = diff(date, e.date), name = subject(e.subject).name;
-      if (left === 0) { title = 'Klausurtag: ' + name; tasks = [T('last', 'Spickzettel noch einmal ruhig lesen', 10, name, link('f:' + e.subject, 'summary'))]; note = 'Viel Erfolg!'; }
-      else if (left > 7) { title = `Sprint für ${name} startet am ${fmtDate(addDays(e.date, -7), { day: 'numeric', month: 'long' })}`; tasks = english(); }
-      else { const s = sprintDay(e, 8 - left); title = s.title; tasks = [...s.tasks, T('cards', 'Fällige Vokabeln wiederholen', 10, 'Englisch', link(en, 'cards'))]; }
+      const near = sprintExams(date), titles = [], notes = [];
+      if (!near.length) { title = `Sprint für ${examName(e)} startet am ${fmtDate(addDays(e.date, -7), { day: 'numeric', month: 'long' })}`; tasks = english(); }
+      else {
+        for (const x of near) {
+          const left = diff(date, x.date), name = examName(x);
+          if (left === 0) { titles.push('Klausurtag: ' + name); tasks.push(T('last:' + x.id, 'Spickzettel noch einmal ruhig lesen', 10, name, link(examScope(x), 'summary'))); notes[0] = 'Viel Erfolg!'; }
+          else { const s = sprintDay(x, 8 - left); titles.push(s.title); tasks.push(...s.tasks); }
+        }
+        if (near.length > 1) notes.push(`${near.length} Klausuren liegen dicht zusammen. Fang oben an, dort steht die frühere.`);
+        else if (e.date !== date) tasks.push(T('cards', 'Fällige Vokabeln wiederholen', 10, 'Englisch', link(en, 'cards')));
+        title = titles.join(' und '); note = notes.filter(Boolean).join(' ');
+      }
     }
   } else {
     const left = diff(date, final), rot = [null, 'ek', 'hp', 'bm', 'ek', 'hp', ['bm', 'ek', 'hp'][((wk % 3) + 3) % 3], null][wd === 0 ? 7 : wd];
@@ -144,9 +161,7 @@ function planFor(date) {
 /* Offene Sprint-Aufgaben von früheren Tagen */
 function sprintBacklog(date) {
   if (settings().mode !== 'sprint') return [];
-  const e = nextExam(date); if (!e) return [];
-  const left = diff(date, e.date); if (left > 6 || left < 1) return [];
-  const out = [];
-  for (let n = 1; n < 8 - left; n++) sprintDay(e, n).tasks.forEach(t => { if (!Store.get(t.key)) out.push({ ...t, sub: 'Tag ' + n }); });
+  const out = [], near = sprintExams(date).filter(e => e.date > date);
+  for (const e of near) for (let n = 1; n < 8 - diff(date, e.date); n++) sprintDay(e, n).tasks.forEach(t => { if (!Store.get(t.key)) out.push({ ...t, sub: (near.length > 1 ? examName(e) + ', ' : '') + 'Tag ' + n }); });
   return out;
 }

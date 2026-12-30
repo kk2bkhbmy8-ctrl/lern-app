@@ -66,7 +66,7 @@ function vHome() {
   const active = subjects().filter(x => modulesOf(x.id).length);
   return `${head(selDay === t0 ? 'Heute' : fmtDate(selDay, { weekday: 'long' }), fmtDate(selDay, { day: 'numeric', month: 'long', year: 'numeric' }))}
   <div class="seg" role="group" aria-label="Lernmodus">${mode.map(([k, n]) => `<button type="button" data-act="mode" data-v="${k}" aria-pressed="${s.mode === k}">${n}</button>`).join('')}</div>
-  ${next ? `<a class="exam ${left <= 7 ? 'hot' : ''}" href="#/mehr"><b>${left}</b><span>${left === 1 ? 'Tag' : 'Tage'} bis ${esc(next.title)}<small>${fmtDate(next.date)}</small></span></a>` : ''}
+  ${(next && left <= 7 ? sprintExams(t0) : next ? [next] : []).map(e => { const l = diff(t0, e.date); return `<a class="exam ${l <= 7 ? 'hot' : ''}" href="#/mehr"><b>${l}</b><span>${l === 1 ? 'Tag' : 'Tage'} bis ${esc(e.title)}<small>${fmtDate(e.date)}</small></span></a>`; }).join('')}
   ${!next && s.mode === 'sprint' ? `<div class="note">Keine Klausur steht an. ${btn('mode', 'Zur Projektphase', 'small', { v: 'projekt' })}</div>` : ''}
   ${next && left <= 7 && s.mode !== 'sprint' ? `<div class="note">Die Klausur ist ${inDays(left)}. ${btn('mode', 'Sprint einschalten', 'small', { v: 'sprint' })}</div>` : ''}
   <div class="weekbar">${btn('day', '‹', 'ghost', { v: addDays(selDay, -7) }).replace('<button', '<button aria-label="Vorige Woche"')}<span>${fmtDate(mon, { day: 'numeric', month: 'short' })} bis ${fmtDate(days[6], { day: 'numeric', month: 'short' })}</span>${selDay !== t0 ? btn('day', 'Heute', 'small', { v: t0 }) : ''}${btn('day', '›', 'ghost', { v: addDays(selDay, 7) }).replace('<button', '<button aria-label="Nächste Woche"')}</div>
@@ -277,7 +277,11 @@ function doImport(raw) {
   const old = Store.get('mod:' + m.id);
   if (!subjects().some(s => s.id === m.subject)) Store.set('subj:' + m.subject, { name: m.subjectName || m.subject });
   if (!Store.set('mod:' + m.id, m)) return;
-  if (m.examDate) { const e = Store.get('exam:' + m.id) || exams().find(x => x.subject === m.subject && x.date === m.examDate); if (!e) Store.set('exam:' + m.id, { subject: m.subject, title: 'Klausur ' + subject(m.subject).name, date: m.examDate }); }
+  if (m.examDate && !Store.get('exam:' + m.id)) {
+    const e = exams().find(x => x.subject === m.subject && x.date === m.examDate && (!x.mod || x.mod === m.id));
+    if (e) Store.set('exam:' + e.id, { ...Store.get('exam:' + e.id), mod: m.id });
+    else Store.set('exam:' + m.id, { subject: m.subject, title: 'Klausur ' + subject(m.subject).name, date: m.examDate, mod: m.id });
+  }
   const n = ['topics', 'summary', 'mc', 'cards', 'tasks', 'cloze', 'reading', 'emails'].filter(s => m[s] && m[s].length).map(s => `${m[s].length} × ${NAMES[s]}`).join(', ');
   render();
   $('#imp').innerHTML = `<div class="fb ok"><b>${esc(m.title)}</b> ist ${old ? 'aktualisiert' : 'importiert'}: ${n}. <a href="#/modul/${m.id}">Jetzt öffnen</a></div>`;
@@ -291,7 +295,7 @@ function restore(b, fail) {
     const [t, r] = [k.slice(0, k.indexOf(':')), k.slice(k.indexOf(':') + 1)];
     if (t === 'mod') return validateModule(v).length === 0 && v.id === r;
     if (t === 'set') return !!VALID[r] && VALID[r](v);
-    if (t === 'exam') return obj(v) && isDate(v.date) && typeof v.title === 'string' && /^[a-z0-9-]+$/.test(v.subject);
+    if (t === 'exam') return obj(v) && isDate(v.date) && typeof v.title === 'string' && /^[a-z0-9-]+$/.test(v.subject) && [v.mod, v.grade].every(x => x == null || typeof x === 'string');
     if (t === 'subj') return obj(v) && typeof v.name === 'string';
     if (t === 'todo') return obj(v) && isDate(v.date) && typeof v.text === 'string';
     if (t === 'mail') return obj(v) && typeof v.text === 'string' && Array.isArray(v.c);
@@ -302,7 +306,14 @@ function restore(b, fail) {
   if (!confirm(`${list.length} Einträge aus der Sicherung übernehmen? Gleiche Einträge werden überschrieben.`)) return;
   list.forEach(([k, v]) => Store.set(k, v)); render(); toast('Sicherung übernommen');
 }
+function examRow(e, past) {
+  const m = modulesOf(e.subject);
+  return `<li><form data-form="examdate" data-id="${esc(e.id)}" class="row"><span>${esc(e.title)}</span><input type="date" name="d" value="${esc(e.date)}" aria-label="Datum ${esc(e.title)}" data-in="examdate">${past
+    ? `<input name="g" class="grade" value="${esc(e.grade)}" placeholder="Note" maxlength="6" autocomplete="off" aria-label="Note ${esc(e.title)}" data-in="grade">`
+    : m.length > 1 ? `<select name="m" class="wide" aria-label="Lernmodul für ${esc(e.title)}" data-in="exammod"><option value="">Lernmodul automatisch wählen</option>${m.map(x => `<option value="${esc(x.id)}" ${x.id === e.mod ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select>` : ''}</form>${btn('delexam', '×', 'ghost small', { id: e.id }).replace('<button', '<button aria-label="Klausur löschen"')}</li>`;
+}
 function vMore() {
+  const next = exams().filter(e => e.date >= today()), past = exams().filter(e => e.date < today()).reverse();
   const s = settings(), c = Sync.cfg(), se = Sync.session();
   const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   return head('Mehr') + `
@@ -311,8 +322,8 @@ function vMore() {
     ? `<p>Angemeldet als <b>${esc(se.email)}</b></p><div class="row">${btn('syncnow', 'Jetzt abgleichen', 'main')}${btn('logout', 'Abmelden')}</div>`
     : `<form data-form="login" class="col"><label>E-Mail<input name="e" type="email" autocomplete="username" required></label><label>Passwort<input name="p" type="password" autocomplete="current-password" required></label><button class="btn main">Anmelden</button><p id="loginmsg" role="alert"></p></form>`}
   ${se || Sync.checkUrl(((window.LERN_CONFIG || {}).url || '').trim()) ? '' : `<details><summary>Supabase-Verbindung ${c ? 'ändern' : 'eintragen'}</summary><form data-form="cfg" class="col"><label>Projekt-URL<input name="u" value="${esc(c ? c.url : '')}" placeholder="https://….supabase.co" required></label><label>Publishable Key<input name="k" value="${esc(c ? c.key : '')}" placeholder="sb_publishable_…" required autocomplete="off"></label><button class="btn">Speichern</button></form></details>`}</section>
-  <section class="panel"><h2>Klausuren</h2><ul class="list">${exams().map(e => `<li><form data-form="examdate" data-id="${esc(e.id)}" class="row"><span>${esc(e.title)}</span><input type="date" name="d" value="${esc(e.date)}" aria-label="Datum ${esc(e.title)}" data-in="examdate"></form>${btn('delexam', '×', 'ghost small', { id: e.id }).replace('<button', '<button aria-label="Klausur löschen"')}</li>`).join('') || '<li class="muted">Noch keine eingetragen.</li>'}</ul>
-  <form data-form="exam" class="row"><select name="s" aria-label="Fach">${subjects().map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input name="o" aria-label="Thema oder Lehrer, freiwillig" placeholder="Thema oder Lehrer (freiwillig)" maxlength="60" autocomplete="off"><input type="date" name="d" aria-label="Datum" required><button class="btn">Eintragen</button></form><p class="muted">Fehlt ein Fach? Unter <a href="#/faecher">Fächer</a> ganz unten kannst du es anlegen.</p></section>
+  <section class="panel"><h2>Klausuren</h2><ul class="list">${next.map(e => examRow(e)).join('') || '<li class="muted">Keine anstehende Klausur eingetragen.</li>'}</ul>
+  <form data-form="exam" class="row"><select name="s" aria-label="Fach">${subjects().map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input name="o" aria-label="Thema oder Lehrer, freiwillig" placeholder="Thema oder Lehrer (freiwillig)" maxlength="60" autocomplete="off"><input type="date" name="d" aria-label="Datum" required><button class="btn">Eintragen</button></form><p class="muted">Fehlt ein Fach? Unter <a href="#/faecher">Fächer</a> ganz unten kannst du es anlegen.</p>${past.length ? `<h3>Vorbei</h3><ul class="list">${past.map(e => examRow(e, true)).join('')}</ul>` : ''}</section>
   <section class="panel"><h2>Meine Lernzeiten</h2><form data-form="week"><div class="wk">${[1, 2, 3, 4, 5, 6, 0].map(i => `<label>${wd[i]}<input type="number" name="w${i}" min="0" max="240" step="5" value="${s.week[i]}"></label>`).join('')}</div><p class="muted">Minuten pro Tag in der Projektphase. 0 bedeutet lernfrei.</p>
   <div class="row"><label>Abends ab <input type="time" name="t" value="${esc(s.time)}"></label><label>Abschlussprüfung ab <input type="date" name="f" value="${esc(s.final)}" required></label></div><button class="btn">Speichern</button></form></section>
   <section class="panel"><h2>Sicherung</h2><p>Lade ab und zu eine Kopie herunter. Zurückspielen geht über „Import“.</p><p class="muted">Letzte Sicherung auf diesem Gerät: ${Local.get('backup') ? fmtDate(Local.get('backup')) : 'noch keine'}</p>${btn('backup', 'Sicherung herunterladen')}</section>`;
@@ -464,6 +475,12 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const d = e.target.dataset;
   if (d.in === 'examdate' && e.target.value) { const id = e.target.closest('form').dataset.id; Store.set('exam:' + id, { ...Store.get('exam:' + id), date: e.target.value }); toast('Datum gespeichert'); }
+  if (d.in === 'grade') { const id = e.target.closest('form').dataset.id; Store.set('exam:' + id, { ...Store.get('exam:' + id), grade: e.target.value.trim() }); toast('Note gespeichert'); }
+  if (d.in === 'exammod') {
+    const id = e.target.closest('form').dataset.id; Store.set('exam:' + id, { ...Store.get('exam:' + id), mod: e.target.value });
+    Store.list('done:x:' + id + ':').forEach(([k]) => Store.set('done:x:' + id + ':' + k, null)); // Haken gehören zum alten Plan
+    toast('Lernmodul gespeichert');
+  }
   if (d.in === 'file' && e.target.files[0]) doImport(await e.target.files[0].text());
 });
 addEventListener('hashchange', () => render());
