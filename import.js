@@ -55,7 +55,7 @@ function validateModule(m) {
   list('topics', (x, w) => { str(x, 'title', w); str(x, 'detail', w, false); if (x.priority !== undefined && ![1, 2, 3].includes(x.priority)) add(`${w}: „priority“ ist 1, 2 oder 3`); });
   list('summary', (x, w) => { str(x, 'title', w); str(x, 'code', w, false); strs(x, 'points', w); if (x.kind !== undefined && !['wissen', 'formel', 'falle'].includes(x.kind)) add(`${w}: „kind“ ist wissen, formel oder falle`); }, false);
   list('mc', mc);
-  list('cards', (x, w) => { str(x, 'front', w); str(x, 'back', w); });
+  list('cards', (x, w) => { str(x, 'front', w); str(x, 'back', w); str(x, 'group', w, false); str(x, 'ex', w, false); strs(x, 'accept', w); });
   list('tasks', (x, w) => {
     ['title', 'q'].forEach(k => str(x, k, w)); ['code', 'result'].forEach(k => str(x, k, w, false)); num(x, 'points', w); num(x, 'minutes', w);
     if (!Array.isArray(x.steps) || !x.steps.length || x.steps.some(s => !isObj(s) || typeof s.text !== 'string' || (s.code !== undefined && typeof s.code !== 'string'))) add(`${w}: „steps“ braucht Schritte mit „text“`);
@@ -102,6 +102,7 @@ Regeln:
 - subject: englisch, ek (Entwicklung & Konstruktion), hp (Herstellen von Produkten), bm (Betriebliches Management), robotik, cnc (CNC/Fertigungstechnik), cad (Rechnergestütztes Konstruieren), mathe, deutsch (Deutsch/Kommunikation), bpw, politik, dv. Neues Fach: eigenes Kürzel und "subjectName".
 - In Texten sind nur **fett** und \`code\` erlaubt, Zeilenumbruch als \\n, kein HTML.
 - 10-15 mc, 15-20 cards, 5-8 tasks mit vollständigem Lösungsweg, plan für 7 Tage (1-5 Stoff, 6 Probeklausur mit section "exam", 7 nur Schwächen mit section "weak").
+- Englische Vokabeln in cards: front deutsch, back englisch, freiwillig "group" (Lektion), "accept" (Liste auch richtiger Wörter), "ex" (Beispielsatz, das Wort in {{...}}).
 - Nicht benötigte Listen weglassen.
 
 {

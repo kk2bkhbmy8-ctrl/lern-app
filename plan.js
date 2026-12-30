@@ -109,7 +109,7 @@ function planFor(date) {
   const english = () => {
     if (!mins) return [];
     const extra = warm(), c = Math.min(10, mins), rest = mins - c - (wd === 0 && extra.length && mins >= 30 ? 15 : 0);
-    const cards = T('cards', 'Fällige Vokabeln wiederholen', c, 'Englisch', link(en, 'cards'));
+    const cards = T('cards', 'Vokabeln: tägliche Runde', c, 'Englisch', '#/vok/mix');
     if (rest < 5) return [cards, ...extra];
     const m1 = mail(wk * 2), m2 = mail(wk * 2 + 1);
     const main = {
@@ -141,7 +141,7 @@ function planFor(date) {
           else { const s = sprintDay(x, 8 - left); titles.push(s.title); tasks.push(...s.tasks); }
         }
         if (near.length > 1) notes.push(`${near.length} Klausuren liegen dicht zusammen. Fang oben an, dort steht die frühere.`);
-        else if (e.date !== date) tasks.push(T('cards', 'Fällige Vokabeln wiederholen', 10, 'Englisch', link(en, 'cards')));
+        else if (e.date !== date) tasks.push(T('cards', 'Vokabeln: tägliche Runde', 10, 'Englisch', '#/vok/mix'));
         title = titles.join(' und '); note = notes.filter(Boolean).join(' ');
       }
     }
@@ -159,7 +159,7 @@ function planFor(date) {
         else tasks.push(T('weak', 'Schwächen wiederholen', m, n, link(sc, 'weak')));
       } else tasks.push(T('weak', 'Wochenrückblick: Schwächen aller drei Bereiche', 45, 'Prüfungsbereiche', '#/faecher'));
       const e = mail(wk);
-      tasks.push(wd === 3 || wd === 0 ? T('mail', e[0], 20, 'Englisch', e[1]) : T('cards', 'Fällige Vokabeln wiederholen', 10, 'Englisch', link(en, 'cards')));
+      tasks.push(wd === 3 || wd === 0 ? T('mail', e[0], 20, 'Englisch', e[1]) : T('cards', 'Vokabeln: tägliche Runde', 10, 'Englisch', '#/vok/mix'));
     }
   }
   const own = Store.list('todo:').filter(([, t]) => t.date === date).map(([id, t]) => ({ key: 'done:todo:' + id, title: t.text, own: id }));

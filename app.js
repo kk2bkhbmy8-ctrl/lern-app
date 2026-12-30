@@ -106,7 +106,8 @@ function sectionTiles(scope, mods) {
 }
 function vSubject(id) {
   const s = subject(id), m = modulesOf(id), v = score(m);
-  return head(s.name, esc(s.info || ''), '#/faecher') + (m.length
+  const voc = id === 'englisch' ? (d => `<section class="panel"><h2>Vokabeltrainer</h2><p>${d.all.length} Wörter. Heute ${d.due.length} zum Wiederholen und ${d.fresh.length} neu.</p><a class="btn main" href="#/vok">Vokabeln üben</a></section>`)(vokDaily()) : '';
+  return head(s.name, esc(s.info || ''), '#/faecher') + voc + (m.length
     ? `<div class="prog"><span>Fortschritt</span><b>${v} %</b>${bar(v, s.name)}</div>${sectionTiles('f:' + id, m)}<h2 class="area">Module</h2><div class="grid">${m.map(x => { const w = score([x]); return `<a class="card" href="#/modul/${x.id}"><h3>${esc(x.title)}</h3><p>${esc(x.description || '')}</p>${bar(w, x.title)}<small>${w} %</small></a>`; }).join('')}</div>`
     : `<section class="panel"><p>Für dieses Fach gibt es noch kein Modul. Sobald du eines importierst, erscheinen hier Themenliste, Spickzettel, Fragen, Karten und Aufgaben.</p><a class="btn main" href="#/import">Modul importieren</a></section>`);
 }
@@ -288,7 +289,7 @@ function doImport(raw) {
 }
 function restore(b, fail) {
   if (!b.data || typeof b.data !== 'object') return fail(['Die Sicherung ist beschädigt.']);
-  const okKey = /^(p|mail|mod|exam|subj|done|todo|set):[\w:.-]+$/;
+  const okKey = /^(p|voc|mail|mod|exam|subj|done|todo|set):[\w:.-]+$/;
   const list = Object.entries(b.data).filter(([k]) => okKey.test(k));
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const okVal = (k, v) => {
@@ -297,6 +298,7 @@ function restore(b, fail) {
     if (t === 'set') return !!VALID[r] && VALID[r](v);
     if (t === 'exam') return obj(v) && isDate(v.date) && typeof v.title === 'string' && /^[a-z0-9-]+$/.test(v.subject) && [v.mod, v.grade].every(x => x == null || typeof x === 'string');
     if (t === 'subj') return obj(v) && typeof v.name === 'string';
+    if (t === 'voc') return obj(v) && typeof v.de === 'string' && typeof v.en === 'string';
     if (t === 'todo') return obj(v) && isDate(v.date) && typeof v.text === 'string';
     if (t === 'mail') return obj(v) && typeof v.text === 'string' && Array.isArray(v.c);
     if (t === 'p') return obj(v) && (v.due === undefined || (isDate(v.due) && Number.isInteger(v.box)));
@@ -345,6 +347,7 @@ function render(keepScroll = true) {
   else if (a === 'modul') h = vModule(b);
   else if (a === 'import') h = vImport();
   else if (a === 'mehr') h = vMore();
+  else if (a === 'vok') h = vVok(b);
   else if (a === 's' && VIEW[c]) {
     const sc = scopeOf(b), raw = ['weak', 'exam'].includes(c) ? sc.mods : pick(items(sc.mods, c), d, c);
     ui.src = ui.src || raw;
@@ -362,15 +365,17 @@ function render(keepScroll = true) {
   main.innerHTML = h;
   if (kept.length) fields().forEach(i => { const k = kept.find(x => x[0] === fkey(i)); if (k) i.value = k[1]; });
   if (sig) { const b = [...main.querySelectorAll('[data-act]')].find(x => JSON.stringify(x.dataset) === sig); if (b) b.focus({ preventScroll: true }); }
-  const tab = a === 's' ? (scopeOf(b).mods.every(m => m.subject === 'englisch') ? 'englisch' : 'faecher') : a === 'fach' && b === 'englisch' ? 'englisch' : ['fach', 'modul'].includes(a) ? 'faecher' : ['import', 'mehr', 'faecher'].includes(a) ? a : 'heute';
+  const tab = a === 's' ? (scopeOf(b).mods.every(m => m.subject === 'englisch') ? 'englisch' : 'faecher') : a === 'vok' || a === 'fach' && b === 'englisch' ? 'englisch' : ['fach', 'modul'].includes(a) ? 'faecher' : ['import', 'mehr', 'faecher'].includes(a) ? a : 'heute';
   document.querySelectorAll('#nav a').forEach(x => x.dataset.tab === tab ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
   document.title = (main.querySelector('h1') || {}).textContent + ' · Techniker-Lern-App';
   scrollTo(0, keepScroll ? y : 0);
   paintSync(Sync.st); runTimer();
+  if (a === 'vok') vokAfter();
 }
 const setExam = (id, f) => { const x = Local.get('x:' + id); f(x); Local.set('x:' + id, x); };
 
 const ACT = {
+  ...VOK_ACT,
   mode(d) { Store.set('set:mode', d.v); render(); },
   day(d) { selDay = d.v; render(); },
   done(d) { Store.set(d.key, Store.get(d.key) ? null : 1); render(); },
@@ -423,7 +428,7 @@ const ACT = {
   delexam(d) { if (confirm('Diese Klausur löschen?')) { Store.set('exam:' + d.id, null); render(); } },
   syncnow() { Sync.now(); }, logout() { Sync.logout(); render(); },
   async backup() {
-    const data = {}; for (const p of ['p:', 'mail:', 'mod:', 'exam:', 'subj:', 'done:', 'todo:', 'set:']) Store.list(p).forEach(([k, v]) => { data[p + k] = v; });
+    const data = {}; for (const p of ['p:', 'voc:', 'mail:', 'mod:', 'exam:', 'subj:', 'done:', 'todo:', 'set:']) Store.list(p).forEach(([k, v]) => { data[p + k] = v; });
     const name = `lernapp-sicherung-${today()}.json`, json = JSON.stringify({ schema: 'techniker-backup/1', date: today(), data });
     const file = new File([json], name, { type: 'application/json' });
     const done = () => { Local.set('backup', today()); render(); };
@@ -438,6 +443,7 @@ const ACT = {
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const norm = s => s.toLowerCase().replace(/[’‘`]/g, "'").replace(/[.,!?]+$/, '').replace(/\s+/g, ' ').trim();
 const FORM = {
+  ...VOK_FORM,
   todo(f) { const t = f.t.value.trim(); if (t) { Store.set('todo:' + uid(), { date: selDay, text: t }); render(); } },
   subject(f) {
     const n = f.n.value.trim(), id = n.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
@@ -476,6 +482,7 @@ document.addEventListener('change', async e => {
   const d = e.target.dataset;
   if (d.in === 'examdate' && e.target.value) { const id = e.target.closest('form').dataset.id; Store.set('exam:' + id, { ...Store.get('exam:' + id), date: e.target.value }); toast('Datum gespeichert'); }
   if (d.in === 'grade') { const id = e.target.closest('form').dataset.id; Store.set('exam:' + id, { ...Store.get('exam:' + id), grade: e.target.value.trim() }); toast('Note gespeichert'); }
+  if (d.in === 'vokset') { Local.set('vokset', e.target.value); render(); }
   if (d.in === 'exammod') {
     const id = e.target.closest('form').dataset.id; Store.set('exam:' + id, { ...Store.get('exam:' + id), mod: e.target.value });
     Store.list('done:x:' + id + ':').forEach(([k]) => Store.set('done:x:' + id + ':' + k, null)); // Haken gehören zum alten Plan
@@ -488,7 +495,7 @@ Sync.onStatus(paintSync);
 const refresh = () => {
   // nicht mitten in einer Übung oder beim Tippen neu zeichnen
   const typing = document.activeElement && document.activeElement.matches('input,textarea,select');
-  if (!typing && (!/^#\/s\//.test(location.hash) || /\/emails/.test(location.hash))) render();
+  if (!typing && (!/^#\/(s|vok)\/./.test(location.hash) || /\/emails/.test(location.hash))) render();
 };
 Sync.onPulled(refresh); Store.onExternal(refresh);
 let lastDay = today();
