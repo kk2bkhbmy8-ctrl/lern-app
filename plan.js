@@ -14,7 +14,7 @@ const DEFAULT_SUBJECTS = [
   { id: 'ek', code: 'EKPB', name: 'Entwicklung & Konstruktion', area: 'Prüfungsbereiche', info: 'Technische Mechanik, Festigkeit, Maschinenelemente, CAD, Zeichnungen' },
   { id: 'hp', code: 'HPBM', name: 'Herstellen von Produkten', area: 'Prüfungsbereiche', info: 'Fertigungstechnik, CNC, Schweißen, Werkstoffe, Produktionsplanung' },
   { id: 'bm', code: 'BEMA', name: 'Betriebliches Management', area: 'Prüfungsbereiche', info: 'Kostenrechnung, Investition, Personal, QM/ISO, Prozesse' },
-  { id: 'robotik', name: 'Robotik', area: 'Weitere Fächer' },
+  { id: 'robotik', code: 'HPBM', name: 'Robotik', area: 'Weitere Fächer' },
   { id: 'cnc', name: 'CNC-Technik / Fertigungstechnik', area: 'Weitere Fächer' },
   { id: 'cad', name: 'Rechnergestütztes Konstruieren', area: 'Weitere Fächer', info: 'CAD' },
   { id: 'mathe', code: 'FHR', name: 'Mathematik', area: 'Weitere Fächer' },
@@ -23,11 +23,12 @@ const DEFAULT_SUBJECTS = [
   { id: 'politik', name: 'Politik', area: 'Weitere Fächer' },
   { id: 'dv', code: 'DV', name: 'Datenverarbeitung', area: 'Weitere Fächer' }
 ];
+// Schulkürzel steht überall hinter dem Fachnamen, base ist der Name ohne Kürzel
+DEFAULT_SUBJECTS.forEach(s => { s.base = s.name; if (s.code) s.name += ` (${s.code})`; });
 const subjects = () => {
   const own = Store.list('subj:').map(([id, s]) => ({ id, name: s.name, area: 'Weitere Fächer' }));
   return [...DEFAULT_SUBJECTS, ...own.filter(o => !DEFAULT_SUBJECTS.some(d => d.id === o.id))];
 };
-const label = s => s.code ? `${s.name} (${s.code})` : s.name;
 const subject = id => subjects().find(s => s.id === id) || { id, name: id, area: 'Weitere Fächer' };
 const modules = () => {
   const own = Store.list('mod:').map(([, m]) => m);
@@ -48,7 +49,8 @@ const settings = () => ({
   mode: setting('mode', 'projekt'), week: setting('week', DEFAULT_WEEK),
   time: setting('time', '20:30'), final: setting('final', '2027-05-31')
 });
-const exams = () => Store.list('exam:').filter(([, e]) => e && isDate(e.date)).map(([id, e]) => ({ id, ...e })).sort((a, b) => a.date.localeCompare(b.date));
+const examTitle = e => { const s = subject(e.subject), t = String(e.title); return s.base && !t.includes(s.name) ? t.replace(s.base, () => s.name) : t; };
+const exams = () => Store.list('exam:').filter(([, e]) => e && isDate(e.date)).map(([id, e]) => ({ id, ...e, title: examTitle(e) })).sort((a, b) => a.date.localeCompare(b.date));
 const nextExam = from => exams().find(e => e.date >= from);
 
 const link = (scope, sec, ids) => `#/s/${scope}/${sec}${ids && ids.length ? '/' + ids.join(',') : ''}`;
