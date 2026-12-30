@@ -98,11 +98,19 @@ function planFor(date) {
     return ['E-Mail schreiben: ' + x.title, link('m:' + x.m, 'emails', [x.id])];
   };
   let title = '', tasks = [], note = '';
+  // Andere Fächer warmhalten: Di und Do Karten, So eine Aufgabe. Module mit anstehender Klausur übernimmt der Sprint
+  const warm = () => {
+    const ahead = exams().filter(e => e.date >= date).map(e => (examMod(e) || {}).id);
+    const pick = (sec, k) => { const l = modules().filter(m => m.subject !== 'englisch' && (m[sec] || []).length && !ahead.includes(m.id)).sort((a, b) => a.id < b.id ? -1 : 1); return l.length ? [l[((k % l.length) + l.length) % l.length], l.length] : []; };
+    if (wd === 2 || wd === 4) { const [m] = pick('cards', wk * 2 + (wd === 4 ? 1 : 0)); return m ? [T('warm', 'Wissen auffrischen: Karteikarten', 10, subject(m.subject).name, link('m:' + m.id, 'cards'))] : []; }
+    if (wd === 0) { const [m, n] = pick('tasks', wk); if (!m) return []; const t = m.tasks[Math.max(0, Math.floor(wk / n)) % m.tasks.length]; return [T('warm', 'Aufgabe: ' + t.title, 15, subject(m.subject).name, link('m:' + m.id, 'tasks', [t.id]))]; }
+    return [];
+  };
   const english = () => {
     if (!mins) return [];
-    const c = Math.min(10, mins), rest = mins - c;
+    const extra = warm(), c = Math.min(10, mins), rest = mins - c - (wd === 0 && extra.length && mins >= 30 ? 15 : 0);
     const cards = T('cards', 'Fällige Vokabeln wiederholen', c, 'Englisch', link(en, 'cards'));
-    if (rest < 5) return [cards];
+    if (rest < 5) return [cards, ...extra];
     const m1 = mail(wk * 2), m2 = mail(wk * 2 + 1);
     const main = {
       1: T('mail', m1[0], rest, 'Englisch', m1[1]),
@@ -113,11 +121,11 @@ function planFor(date) {
       6: T('mail', m2[0], rest, 'Englisch', m2[1]),
       0: T('read', 'Lesen oder Mediation üben', rest, 'Englisch', link(en, 'reading'))
     }[wd];
-    return [cards, main];
+    return [cards, main, ...extra];
   };
 
   if (mode === 'projekt') {
-    title = wd === 0 || wd === 6 ? 'Wochenend-Block Englisch' : 'Englisch am Abend';
+    title = wd === 0 || wd === 6 ? 'Wochenend-Block' : 'Lernen am Abend';
     tasks = english();
     if (!tasks.length) note = 'Heute ist lernfrei.';
   } else if (mode === 'sprint') {
